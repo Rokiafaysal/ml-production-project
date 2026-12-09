@@ -1,4 +1,3 @@
-
 import sys
 
 from production_app.logging_config import get_logger, setup_logging

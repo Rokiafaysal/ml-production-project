@@ -1,4 +1,3 @@
-
 from production_app.config import get_settings
 from production_app.data import load_data, split_data
 from production_app.evaluation import evaluate_pipeline
@@ -14,9 +13,7 @@ def run_training() -> None:
     settings = get_settings()
 
     X, y = load_data()
-    X_train, X_test, y_train, y_test = split_data(
-        X, y, settings.test_size, settings.random_state
-    )
+    X_train, X_test, y_train, y_test = split_data(X, y, settings.test_size, settings.random_state)
 
     pipeline = build_pipeline(settings.max_iter, settings.random_state)
     train_pipeline(pipeline, X_train, y_train)

@@ -1,11 +1,9 @@
-
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 
 from production_app.logging_config import get_logger
 from production_app.preprocessing import build_preprocessor
-
 
 logger = get_logger(__name__)
 

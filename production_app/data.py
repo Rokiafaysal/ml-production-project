@@ -30,4 +30,3 @@ def split_data(
     )
     logger.info("Data split: %d train samples, %d test samples", len(X_train), len(X_test))
     return X_train, X_test, y_train, y_test
-

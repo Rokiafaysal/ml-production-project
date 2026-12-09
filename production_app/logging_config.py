@@ -1,4 +1,3 @@
-
 import logging
 
 from production_app.config import get_settings
