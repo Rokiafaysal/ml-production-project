@@ -1,4 +1,3 @@
-
 import pandas as pd
 from sklearn.datasets import load_breast_cancer
 from sklearn.model_selection import train_test_split
@@ -22,7 +21,6 @@ def split_data(
     test_size: float,
     random_state: int,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
-    """Split data into stratified train and test sets."""
     X_train, X_test, y_train, y_test = train_test_split(
         X,
         y,
