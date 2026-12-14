@@ -18,8 +18,15 @@ class Settings:
     max_iter: int
 
 
+def validate_settings(settings: Settings) -> None:
+    if not 0 < settings.test_size < 1:
+        raise ValueError(f"TEST_SIZE must be between 0 and 1, got {settings.test_size}")
+    if settings.max_iter <= 0:
+        raise ValueError(f"MAX_ITER must be a positive integer, got {settings.max_iter}")
+
+
 def get_settings() -> Settings:
-    return Settings(
+    settings = Settings(
         app_env=os.getenv("APP_ENV", "development"),
         log_level=os.getenv("LOG_LEVEL", "INFO"),
         model_path=PROJECT_ROOT / os.getenv("MODEL_PATH", "models/breast_cancer_pipeline.joblib"),
@@ -27,3 +34,5 @@ def get_settings() -> Settings:
         random_state=int(os.getenv("RANDOM_STATE", "42")),
         max_iter=int(os.getenv("MAX_ITER", "1000")),
     )
+    validate_settings(settings)
+    return settings
