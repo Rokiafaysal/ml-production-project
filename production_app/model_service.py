@@ -38,3 +38,22 @@ def predict(pipeline: Pipeline, features: pd.DataFrame) -> list[str]:
     labels = [CLASS_NAMES[int(p)] for p in predictions]
     logger.info("Predicted %d samples: %s", len(labels), labels)
     return labels
+
+
+def predict_one(pipeline: Pipeline, features: dict[str, float]) -> dict:
+    row = pd.DataFrame([features])[list(pipeline.feature_names_in_)]
+    predicted_class = pipeline.predict(row)[0]
+    probabilities = pipeline.predict_proba(row)[0]
+
+    class_probabilities = {
+        CLASS_NAMES[int(c)]: round(float(p), 4) for c, p in zip(pipeline.classes_, probabilities)
+    }
+
+    result = {
+        "predicted_class": predicted_class,
+        "label": CLASS_NAMES[predicted_class],
+        "probabilities": class_probabilities,
+    }
+
+    logger.info("Predicted one sample: %s", result["label"])
+    return result
