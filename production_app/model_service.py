@@ -42,7 +42,7 @@ def predict(pipeline: Pipeline, features: pd.DataFrame) -> list[str]:
 
 def predict_one(pipeline: Pipeline, features: dict[str, float]) -> dict:
     row = pd.DataFrame([features])[list(pipeline.feature_names_in_)]
-    predicted_class = pipeline.predict(row)[0]
+    predicted_class = int(pipeline.predict(row)[0])
     probabilities = pipeline.predict_proba(row)[0]
 
     class_probabilities = {
