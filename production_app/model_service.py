@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import joblib
@@ -25,6 +26,19 @@ def load_pipeline(model_path: Path) -> Pipeline:
     pipeline = joblib.load(model_path)
     logger.info("Pipeline loaded from %s", model_path)
     return pipeline
+
+
+def save_feature_names(feature_names: list[str], features_path: Path) -> None:
+    features_path.parent.mkdir(parents=True, exist_ok=True)
+    features_path.write_text(json.dumps(feature_names, indent=2))
+    logger.info("Saved %d feature names to %s", len(feature_names), features_path)
+
+
+def load_feature_names(features_path: Path) -> list[str]:
+    if not features_path.exists():
+        logger.error("Feature list not found: %s", features_path)
+        raise FileNotFoundError(f"Feature list not found: {features_path}. Run training first ")
+    return json.loads(features_path.read_text())
 
 
 def predict(pipeline: Pipeline, features: pd.DataFrame) -> list[str]:

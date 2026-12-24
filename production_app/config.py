@@ -13,8 +13,8 @@ class Settings:
     app_env: str
     log_level: str
     model_path: Path
-    features_path: Path  # new
-    n_features: int  # new
+    features_path: Path
+    n_features: int
     test_size: float
     random_state: int
     max_iter: int
@@ -26,7 +26,7 @@ def validate_settings(settings: Settings) -> None:
     if settings.max_iter <= 0:
         raise ValueError(f"MAX_ITER must be a positive integer, got {settings.max_iter}")
     if settings.n_features <= 0:
-        raise ValueError(f"N_feautres must be a positive integer , got{settings.n_features}")
+        raise ValueError(f"N_FEATURES must be a positive integer, got {settings.n_features}")
 
 
 def get_settings() -> Settings:
