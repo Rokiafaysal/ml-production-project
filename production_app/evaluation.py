@@ -25,9 +25,9 @@ def evaluate_pipeline(
         "f1": f1_score(y_test, y_pred),
     }
 
-    for matric, value in metrics.items():
-        logger.info("%s: %.4f", name, matric, value)
-    logger.info("Confusion matrix:\n%s", name, confusion_matrix(y_test, y_pred))
+    for metric, value in metrics.items():
+        logger.info("[%s] %s: %.4f", name, metric, value)
+    logger.info("[%s] Confusion matrix:\n%s", name, confusion_matrix(y_test, y_pred))
 
     return metrics
 

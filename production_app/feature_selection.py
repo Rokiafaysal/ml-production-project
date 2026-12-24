@@ -25,4 +25,4 @@ def select_features(
     mask = selector.named_steps["rfe"].get_support()
     selected_features = X_train.columns[mask].to_list()
     logger.info("Selected %d features: %s", len(selected_features), selected_features)
-    return select_features
+    return selected_features
