@@ -2,6 +2,8 @@
 
 > Educational project. Predictions are not medical advice.
 
+![Streamlit interface](docs/streamlit-malignant.png)
+
 ## Project Overview
 
 This project is one connected machine learning application, built in three assignments:
@@ -10,26 +12,30 @@ This project is one connected machine learning application, built in three assig
 |------------|----------------|
 | 01 | Notebook exploration, clean Python modules, training and CLI prediction |
 | 02 | FastAPI service with Pydantic input validation |
-| 03 | Feature selection, Streamlit interface, Docker, and pytest |
+| 03 | Feature selection, Streamlit interface, Docker, Docker Compose, and pytest |
 
 - **Dataset:** Breast Cancer Wisconsin (from scikit-learn). 569 samples, 30 numeric features, 2 classes: malignant (212) and benign (357). No missing values.
-- **Final model:** `StandardScaler` + `LogisticRegression`, trained on **10 features** selected with **RFE**.
+- **Final model:** `StandardScaler` + `LogisticRegression`, trained on **8 features** selected with **RFE**.
+
+## Tech Stack
+
+Python 3.12 · scikit-learn · pandas · FastAPI · Pydantic · Streamlit · Docker · Docker Compose · Red Hat UBI · pytest · uv · Ruff · Black · pre-commit
 
 ## Architecture
 
 ```
 TRAIN:  data → train/test split → RFE (training data only) → scaler + model → evaluate → save model + feature list
-SERVE:  Streamlit → HTTP request → FastAPI + Pydantic → saved model → JSON response → Streamlit
-RUN:    Docker image (model trained at build time) → container → /health and /predict on port 8000
+SERVE:  Streamlit (ui) → HTTP → FastAPI + Pydantic (api) → saved model → JSON response → Streamlit
+RUN:    docker compose up → 2 containers on one network → ui calls api at http://api:8000
 ```
 
 ## Feature Selection
 
 ### What I did
 
-I tested all three feature-selection families on this dataset, compared their results, and then chose one method. I also tested different numbers of features to decide how many to keep.
+I tested all three feature-selection families, compared them, and chose one method. Then I tested different numbers of features to decide how many to keep.
 
-All experiments used the same train/test split, and feature selection used the training data only.
+All experiments used the same train/test split. Feature selection used the training data only.
 
 ### The three families
 
@@ -51,56 +57,61 @@ All experiments used the same train/test split, and feature selection used the t
 **Why I chose RFE:**
 
 - **Missing a malignant case is the most serious error.** RFE misses only 1 malignant case, the same as the baseline. Filter and Embedded both miss 2.
-- **Filter kept repeated information.** It selected `mean radius`, `mean perimeter`, and `mean area`. These three all measure the size of the cell, so they add almost no new information together. That is why Filter performed worst.
-- **Embedded had high accuracy but missed more malignant cases.** For a medical problem, I preferred fewer missed malignant cases over a slightly higher accuracy.
+- **Filter kept repeated information.** It selected `mean radius`, `mean perimeter`, and `mean area`. These three all measure the size of the cell, so together they add almost no new information.
+- **Embedded had high accuracy but missed more malignant cases.** For a medical problem, I preferred fewer missed malignant cases over slightly higher accuracy.
 
-### Step 2: Choosing how many features to keep (with RFE)
+### Step 2: Choosing how many features to keep
 
-| Number of features | Accuracy | Malignant cases missed |
-|--------------------|----------|------------------------|
-| 30 (baseline) | 0.9825 | 1 |
-| **10** | **0.9737** | **1** |
-| 8 | 0.9737 | 1 |
-| 6 | 0.9474 | 3 |
-| 5 | 0.9474 | 3 |
-| 4 | 0.9474 | 3 |
-| 3 | 0.9386 | 2 |
+The test set is small (114 samples), so one mistake changes accuracy by about 0.9%. To choose the number of features in a more reliable way, I used **cross-validation on the training data only**: 5 folds, repeated 5 times (25 runs). The test set was not used for this choice.
 
-**Why I kept 10 features and removed 20:**
+| Features | CV accuracy | CV malignant recall | Test accuracy | Test malignant missed |
+|----------|-------------|---------------------|---------------|-----------------------|
+| 30 (baseline) | 0.976 | 0.959 | 0.9825 | 1 |
+| 12 | 0.967 | 0.946 | 0.9825 | 1 |
+| 10 | 0.968 | 0.942 | 0.9737 | 1 |
+| **8** | **0.966** | **0.942** | **0.9737** | **1** |
+| 6 | 0.968 | 0.948 | 0.9474 | 3 |
+| 5 | 0.967 | 0.949 | 0.9474 | 3 |
+| 4 | 0.944 | 0.921 | 0.9474 | 3 |
+| 3 | 0.948 | 0.931 | 0.9386 | 2 |
 
-- **Below 8 features, the model gets worse.** Missed malignant cases go up from 1 to 3.
-- **8 and 10 features gave the same results.** I chose 10 instead of 8 to keep a small safety margin, because the test set is small (114 samples) and 8 is right at the point where performance starts to drop.
-- **Removing the other 20 features costs very little.** Accuracy drops by less than 1% (one extra mistake, on a benign case), and the number of missed malignant cases stays the same.
-- **The result is simpler.** Users enter 10 values instead of 30, in the API and in Streamlit.
+**Why I kept 8 features and removed 22:**
+
+- **From 5 to 12 features, cross-validation gives almost the same result** (about 0.967). Below 5, performance clearly drops.
+- **8 is the smallest number that stays stable in both checks.** With 5 or 6 features, cross-validation looks fine, but the test set misses 3 malignant cases instead of 1.
+- **Removing 22 features costs very little.** Compared with the baseline, the model makes one extra mistake on a benign case, and misses the same number of malignant cases (1).
+- **The result is simpler.** Users enter 8 values instead of 30, in the API and in Streamlit.
 
 The number of features can be changed with `N_FEATURES` in `.env`.
 
-### Step 3: Why these 10 features
+### Step 3: Why these 8 features
 
-RFE trains the model, removes the weakest feature (the one with the smallest weight), and repeats until 10 features are left. The features that stay are the ones the model needs the most **when all features are used together**.
+RFE trains the model, removes the weakest feature (the one with the smallest weight), and repeats until 8 features are left. The features that stay are the ones the model needs the most **when all features are used together**.
 
-The selected features, in order:
+The selected features:
 
-`mean area`, `radius error`, `area error`, `worst radius`, `worst texture`, `worst perimeter`, `worst area`, `worst smoothness`, `worst concavity`, `worst concave points`
+`radius error`, `area error`, `worst radius`, `worst texture`, `worst perimeter`, `worst area`, `worst smoothness`, `worst concave points`
 
-- **7 of the 10 are "worst" values** (the most extreme cells in each image). This makes sense, because malignant tumors are easiest to see in their most abnormal cells.
-- **They cover different properties of the cell:** size (`area`, `radius`, `perimeter`), texture, smoothness, and shape (`concavity`, `concave points`).
-- **The 20 removed features mostly repeat information** that the kept features already give. For example, `mean radius` and `mean perimeter` give almost the same information as `mean area` and `worst radius`.
+- **6 of the 8 are "worst" values** (the most extreme cells in each image). This makes sense, because malignant tumors are easiest to see in their most abnormal cells.
+- **They cover different properties of the cell:** size (`radius`, `perimeter`, `area`), texture, smoothness, and shape (`concave points`), plus how much the cells differ from each other (`error` values).
+- **The 22 removed features mostly repeat information** that the kept features already give. For example, `mean radius` and `mean area` give almost the same information as `worst radius` and `worst area`.
 
 ### Final result: baseline vs selected model
 
-| Metric | Baseline (30 features) | Selected (10 features) |
-|--------|------------------------|------------------------|
+| Metric | Baseline (30 features) | Selected (8 features) |
+|--------|------------------------|-----------------------|
 | Accuracy | 0.9825 | 0.9737 |
 | Precision | 0.9861 | 0.9859 |
 | Recall | 0.9861 | 0.9722 |
 | F1 score | 0.9861 | 0.9790 |
 
-The selected model uses one third of the inputs, misses the same number of malignant cases (1), and makes only one extra mistake on a benign case.
-
 ### Preventing data leakage
 
-The data is split first. RFE and the scaler are fitted on the training data only. The test set is used only for the final evaluation.
+- The data is split first.
+- RFE and the scaler are fitted on the training data only.
+- The number of features was chosen with cross-validation on the training data only.
+- The test set is used only for the final evaluation.
+- A test (`test_scaler_is_fitted_on_training_data_only`) checks that the scaler did not see the test data.
 
 ## Project Structure
 
@@ -119,13 +130,19 @@ ml-production-project/
 │   ├── main.py                # Training and prediction workflows
 │   ├── schemas.py             # Pydantic request and response schemas
 │   └── api.py                 # FastAPI app
+├── ui/
+│   └── streamlit.py           # Streamlit interface
+├── .streamlit/config.toml     # Streamlit theme
 ├── tests/                     # pytest tests
 ├── examples/                  # Example API request
 ├── models/                    # Saved model and feature list (created by training)
-├── streamlit_app.py           # Streamlit interface
+├── docs/                      # Screenshots
 ├── run.py                     # CLI entry point
-├── Dockerfile                 # API image
-├── .dockerignore              # Files excluded from the image
+├── Dockerfile.api             # API image
+├── Dockerfile.streamlit       # Streamlit image
+├── docker-compose.yaml               # Runs both containers together
+├── requirements.txt           # Dependencies for Docker (exported from uv.lock)
+├── .dockerignore              # Files excluded from the images
 ├── .env.example               # Example settings
 └── pyproject.toml             # Dependencies and tool settings
 ```
@@ -155,7 +172,7 @@ All settings are read from `.env`. See `.env.example` for example values.
 | `TEST_SIZE` | Part of the data used for testing | `0.2` |
 | `RANDOM_STATE` | Random seed | `42` |
 | `MAX_ITER` | Maximum training iterations | `1000` |
-| `N_FEATURES` | Number of features to select | `10` |
+| `N_FEATURES` | Number of features to select | `8` |
 | `API_URL` | API address used by Streamlit | `http://127.0.0.1:8000` |
 
 ## Usage
@@ -184,40 +201,31 @@ uv run uvicorn production_app.api:app --reload
 
 Open http://127.0.0.1:8000/docs. Stop with `Ctrl + C`.
 
-### 4. Run Streamlit
+### 4. Run Streamlit locally
 
-Start the API first (locally or in Docker), then in another terminal:
-
-```bash
-uv run streamlit run streamlit_app.py
-```
-
-Open http://localhost:8501, load an example or enter the 10 values, and click **Predict**.
-
-### 5. Run the API with Docker
-
-The model is trained inside the image during the build, so a clean clone works without any extra step.
+Start the API first, then in another terminal:
 
 ```bash
-docker build -t breast-cancer-api .
-docker run -d --name breast-cancer-api -p 8000:8000 breast-cancer-api
+PYTHONPATH=. uv run streamlit run ui/streamlit.py
 ```
 
-Check that it works:
+`PYTHONPATH=.` is needed because `ui/streamlit.py` imports the feature names from `production_app/schemas.py`. Without it, Python looks for `production_app` only inside `ui/` and cannot find it.
+
+Open http://localhost:8501, load an example or enter the 8 values, and click **Predict**.
+
+### 5. Run everything with Docker Compose (recommended)
 
 ```bash
-curl http://127.0.0.1:8000/health
-curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -d @examples/predict_request.json
+docker compose up --build
 ```
 
-Stop and remove the container:
+Open http://localhost:8501. Stop with `Ctrl + C`, then remove the containers and the network:
 
 ```bash
-docker stop breast-cancer-api
-docker rm breast-cancer-api
+docker compose down
 ```
 
-Streamlit can call the container with the same `API_URL` (`http://127.0.0.1:8000`), because the container port is mapped to port 8000 on your computer.
+To run in the background, use `docker compose up --build -d`, and check with `docker compose ps`.
 
 ### 6. Run the tests
 
@@ -225,7 +233,70 @@ Streamlit can call the container with the same `API_URL` (`http://127.0.0.1:8000
 uv run pytest -v
 ```
 
-The tests train the model once, then check the saved model, the feature list, and the API responses.
+## Docker
+
+### Two images, one Compose file
+
+| Service | Dockerfile | Port | What it does |
+|---------|------------|------|--------------|
+| `api` | `Dockerfile.api` | 8000 | Trains the model at build time and serves `/health` and `/predict` |
+| `ui` | `Dockerfile.streamlit` | 8501 | Streamlit interface that calls the API over HTTP |
+
+### How the containers talk to each other
+
+Docker Compose puts both containers on one network. Each container can reach the other by its **service name**. That is why `docker-compose.yaml` sets:
+
+```yaml
+environment:
+  - API_URL=http://api:8000
+```
+
+Inside a container, `127.0.0.1` means the container itself, not your computer. So Streamlit must use `api` as the address, not `127.0.0.1`.
+
+`.env` is passed to both containers with `env_file`. The `environment` value for `API_URL` overrides the one in `.env`.
+
+### Base image: Red Hat UBI
+
+Both images use `registry.access.redhat.com/ubi9/python-312`:
+
+- **Free and public.** No Red Hat account or `docker login` is needed.
+- **Runs as a non-root user (UID 1001) by default.** This is safer than running as root.
+- **Working folder:** `/opt/app-root/src`. This folder belongs to user 1001, so training can write the model files there. Files are copied with `--chown=1001:0`.
+
+### The model is trained at build time
+
+`Dockerfile.api` runs `python run.py train` during the build, so a clean clone works without any extra step. Because of this:
+
+- `.env` is not copied into the image (it is in `.dockerignore`), so training uses the default settings in `config.py`.
+- Changing `N_FEATURES` in `.env` does **not** change the model inside the image. Change the default in `config.py` and run `docker compose up --build` again.
+
+### Dependencies: `requirements.txt`
+
+The images install dependencies with `pip` from `requirements.txt`. This file is exported from `uv.lock`, so the versions are the same as on your computer:
+
+```bash
+uv export --no-dev --no-hashes -o requirements.txt
+```
+
+Run this command again after adding a new package with `uv add`.
+
+### Running one image only
+
+```bash
+docker build -f Dockerfile.api -t breast-cancer-api .
+docker run -d --name breast-cancer-api -p 8000:8000 breast-cancer-api
+curl http://127.0.0.1:8000/health
+docker stop breast-cancer-api && docker rm breast-cancer-api
+```
+
+## Streamlit Interface
+
+- **Two cards for the 8 inputs:** "Error values" (how much the cells differ) and "Worst values" (the most extreme cells).
+- **Every field shows an example value and its usual range**, calculated from the training dataset.
+- **Example buttons** fill in a real malignant or benign case.
+- **Result card** with the predicted class, the model probability, and a bar for each class.
+- **Unusual input warning:** if a value is outside the range seen in the dataset, the page shows a warning that the prediction may not be reliable. A model can give a very confident answer for inputs it has never seen, so this warning protects the user from trusting it.
+- **Clear error messages** for missing values, invalid values (422), model not available (503), and API not reachable.
 
 ## API
 
@@ -238,11 +309,10 @@ The tests train the model once, then check the saved model, the feature list, an
 
 ### `POST /predict`
 
-**Request:** a JSON object with exactly the 10 selected features. All values must be numbers greater than or equal to 0.
+**Request:** a JSON object with exactly the 8 selected features. All values must be numbers greater than or equal to 0.
 
 ```json
 {
-  "mean area": 1001.0,
   "radius error": 1.095,
   "area error": 153.4,
   "worst radius": 25.38,
@@ -250,7 +320,6 @@ The tests train the model once, then check the saved model, the feature list, an
   "worst perimeter": 184.6,
   "worst area": 2019.0,
   "worst smoothness": 0.1622,
-  "worst concavity": 0.7119,
   "worst concave points": 0.2654
 }
 ```
@@ -271,13 +340,25 @@ The tests train the model once, then check the saved model, the feature list, an
 
 | Problem | Example | Status |
 |---------|---------|--------|
-| Missing feature | `"mean area"` not sent | 422 |
-| Removed or unknown feature | `"mean radius"` sent | 422 |
-| Wrong type | `"mean area": "abc"` | 422 |
-| Negative value | `"mean area": -50` | 422 |
+| Missing feature | `"worst area"` not sent | 422 |
+| Removed or unknown feature | `"mean area"` sent | 422 |
+| Wrong type | `"worst area": "abc"` | 422 |
+| Negative value | `"worst area": -50` | 422 |
 | Model not available | Model file missing | 503 |
 
 Error details are written to the server log only. The client never sees stack traces or file paths.
+
+## Tests
+
+24 tests. The model is trained once before the tests start (`tests/conftest.py`).
+
+| File | Tests | What it checks |
+|------|-------|----------------|
+| `test_preprocessing.py` | 6 | Data shape, split sizes and class ratio, no shared rows, same split every time, scaler output, **scaler fitted on training data only** |
+| `test_schemas.py` | 6 | Valid input, zero allowed, negative / missing / extra / wrong-type values rejected |
+| `test_evaluation.py` | 4 | All four metrics returned, perfect scores, metrics match a hand calculation, comparison log line |
+| `test_model.py` | 2 | Saved model uses the selected features, **API schema matches the saved features** |
+| `test_api.py` | 6 | `/health`, valid `/predict`, missing / extra / invalid feature (422), model not available (503) |
 
 ## Code Quality
 
@@ -290,6 +371,6 @@ uv run pytest
 
 ## Limitations
 
-- The test set is small (114 samples), so one mistake changes accuracy by about 0.9%.
+- The test set is small (114 samples), so one mistake changes accuracy by about 0.9%. Cross-validation was used to make the feature choice more reliable.
 - This is an educational model. It is not clinically validated and must not be used for medical decisions.
 - If the model is retrained while the API is running, restart the API to load the new model.
