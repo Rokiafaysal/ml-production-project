@@ -30,7 +30,7 @@ def test_predict_returns_class_and_label_for_valid_input() -> None:
 
 def test_predict_rejects_missing_feature() -> None:
     req = dict(VALID_REQUEST)
-    del req["mean area"]
+    del req["worst area"]
     res = client.post("/predict", json=req)
     assert res.status_code == 422
 
@@ -42,7 +42,7 @@ def test_predict_rejects_extra_feature() -> None:
 
 
 def test_predict_rejects_invalid_value() -> None:
-    req = {**VALID_REQUEST, "mean area": "abc"}
+    req = {**VALID_REQUEST, "worst area": "abc"}
     res = client.post("/predict", json=req)
     assert res.status_code == 422
 
@@ -51,7 +51,7 @@ def test_api_reports_missing_model(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(api, "get_pipeline_or_none", lambda: None)
 
     health = client.get("/health")
-    predict = client.post("predict", json=VALID_REQUEST)
+    predict = client.post("/predict", json=VALID_REQUEST)
 
     assert health.status_code == 503
     assert health.json()["model_loaded"] is False
