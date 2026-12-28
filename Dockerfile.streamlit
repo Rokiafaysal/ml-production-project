@@ -1,0 +1,21 @@
+
+FROM registry.access.redhat.com/ubi9/python-312
+
+
+WORKDIR /opt/app-root/src
+
+COPY requirements.txt ./
+
+RUN pip install --no-cache-dir -r requirements.txt
+
+
+COPY --chown=1001:0 production_app ./production_app
+COPY --chown=1001:0 ui ./ui
+COPY --chown=1001:0 .streamlit ./.streamlit
+
+USER 1001
+
+EXPOSE 8501
+ENV PYTHONPATH=/opt/app-root/src
+
+CMD ["streamlit", "run", "ui/streamlit.py", "--server.port", "8501", "--server.address", "0.0.0.0"]

@@ -15,5 +15,3 @@ models/
 notebooks/
 tests/
 examples/
-.streamlit/
-streamlit_app.py
