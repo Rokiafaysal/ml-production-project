@@ -2,8 +2,7 @@
 
 > Educational project. Predictions are not medical advice.
 
-![Streamlit interface](docs/streamlit-malignant.png)
-
+![Streamlit interface](docs/streamlit-benign.png)
 ## Project Overview
 
 This project is one connected machine learning application, built in three assignments:
