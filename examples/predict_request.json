@@ -1,5 +1,4 @@
 {
-  "mean area": 1001.0,
   "radius error": 1.095,
   "area error": 153.4,
   "worst radius": 25.38,
@@ -7,6 +6,5 @@
   "worst perimeter": 184.6,
   "worst area": 2019.0,
   "worst smoothness": 0.1622,
-  "worst concavity": 0.7119,
   "worst concave points": 0.2654
 }

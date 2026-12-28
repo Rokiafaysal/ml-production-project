@@ -38,7 +38,7 @@ def get_settings() -> Settings:
         test_size=float(os.getenv("TEST_SIZE", "0.2")),
         random_state=int(os.getenv("RANDOM_STATE", "42")),
         max_iter=int(os.getenv("MAX_ITER", "1000")),
-        n_features=int(os.getenv("N_FEATURES", "10")),
+        n_features=int(os.getenv("N_FEATURES", "8")),
     )
     validate_settings(settings)
     return settings
